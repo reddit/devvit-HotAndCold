@@ -3,6 +3,7 @@ import { Signal } from '@preact/signals';
 import { cn } from '../utils/cn';
 import { userSettings } from '../classic/state/userSettings';
 import { useDimensions } from './useDimensions';
+import { getRankEmoji } from './guessHeat';
 
 export type GuessItem = {
   word: string;
@@ -80,19 +81,12 @@ export function Guesses({
     );
   }, [latest, sorted]);
 
-  const getRankEmoji = (rank?: number | null): string | null => {
-    const safeRank = Number.isFinite(rank) ? (rank as number) : -1;
-    if (safeRank >= 1 && safeRank <= 250) return '🔥';
-    if (safeRank >= 251 && safeRank <= 1000) return '☀️';
-    return null;
-  };
-
   const getProgressClass = (rank: number | undefined) => {
     const safeRank = Number.isFinite(rank) ? (rank as number) : -1;
     // Darken in light mode for readability, keep brighter hues in dark mode
     if (safeRank >= 1000) return 'text-blue-700 dark:text-[#4DE1F2]';
-    if (safeRank >= 250) return 'text-yellow-700 dark:text-[#FED155]';
-    return 'text-red-700 dark:text-[#FE5555]';
+    if (safeRank >= 250) return 'text-yellow-800 dark:text-[#FED155]';
+    return 'text-red-700 dark:text-[#FF8A80]';
   };
 
   // Calculate how many rows can fit within the scrollable list area only
@@ -102,6 +96,7 @@ export function Guesses({
     return Math.max(1, Math.floor(dimensions.height / row));
   }, [dimensions.height, measuredRowHeight, FALLBACK_ROW_HEIGHT]);
 
+  // Keep the latest guess in its sorted position as well as the pinned row.
   const totalPages = Math.max(1, Math.ceil(sorted.length / itemsPerPage));
   const pageItems = useMemo(() => {
     const start = (currentPage - 1) * itemsPerPage;
@@ -125,31 +120,39 @@ export function Guesses({
       )}
     >
       {sorted.length > 0 && latestItem && (
-        <p
-          className={cn(
-            'relative flex w-full justify-between gap-1 rounded border border-gray-300 bg-gray-100/70 px-1 dark:border-gray-500 dark:bg-gray-700/50'
-          )}
-        >
-          <span className="truncate font-medium text-gray-900 dark:text-white">
-            {latestItem.word}
-            {getRankEmoji(latestItem.rank) ? ` ${getRankEmoji(latestItem.rank)}` : null}
-          </span>
-          <span
+        <section aria-label="Latest guess" className="mb-1 shrink-0">
+          <p
             className={cn(
-              'flex flex-shrink-0 items-center text-right',
-              getProgressClass(latestItem.rank)
+              'relative flex w-full justify-between gap-1 rounded border border-gray-300 bg-gray-100/70 px-1 dark:border-gray-500 dark:bg-gray-700/50'
             )}
           >
-            {latestItem.rank >= 1 ? `#${latestItem.rank}` : '—'}
-          </span>
-        </p>
+            <span className="truncate font-medium text-gray-900 dark:text-white">
+              {latestItem.word}
+              {getRankEmoji(latestItem.rank) ? ` ${getRankEmoji(latestItem.rank)}` : null}
+            </span>
+            <span
+              className={cn(
+                'flex flex-shrink-0 items-center text-right',
+                getProgressClass(latestItem.rank)
+              )}
+            >
+              {latestItem.rank >= 1 ? `#${latestItem.rank}` : '—'}
+            </span>
+          </p>
+        </section>
       )}
 
       <div ref={ref} className="min-h-0 flex-1 overflow-hidden">
-        <div ref={listColumnRef} className="flex flex-col gap-1">
+        <div
+          ref={listColumnRef}
+          role="list"
+          aria-label="Guess history"
+          className="flex flex-col gap-1"
+        >
           {pageItems.map((g) => (
             <p
               key={`${g.word}-${g.timestamp}`}
+              role="listitem"
               className="relative flex w-full justify-between gap-1 rounded px-1"
             >
               <span className="truncate text-gray-900 dark:text-gray-50">
@@ -172,6 +175,7 @@ export function Guesses({
       {totalPages > 1 && (
         <div className="flex h-4 items-center justify-center gap-3">
           <button
+            aria-label="Previous page"
             onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
             disabled={currentPage === 1}
             className={cn(
@@ -185,6 +189,7 @@ export function Guesses({
             {currentPage} / {totalPages}
           </span>
           <button
+            aria-label="Next page"
             onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
             disabled={currentPage === totalPages}
             className={cn(

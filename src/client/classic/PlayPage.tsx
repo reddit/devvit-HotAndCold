@@ -8,8 +8,13 @@ import { formatCompactNumber } from '../../shared/formatCompactNumber';
 import { context } from '@devvit/web/client';
 import { openHowToPlay } from './state/howToPlay';
 import { trpc } from '../trpc';
-import { getBrowserIanaTimeZone } from '../../shared/timezones';
-import { setReminderOptIn, userSettings } from './state/userSettings';
+import { userSettings } from './state/userSettings';
+import { gameAudio, guessTemperature, soundEnabled } from './feedback/audio';
+import { GuessTemperature, useTemperatureFeedback } from './feedback/temperature';
+import { GuessActions } from './guessActions';
+import { updateReminders } from './state/reminders';
+import { bestGuessHeat } from '../shared/guessHeat';
+import { SoundButton, startSoundOnGuess } from './feedback/controls';
 
 type PlayPrompt = 'JOIN_SUBREDDIT' | 'REMIND_ME_TO_PLAY';
 type ReactNode = ComponentChildren;
@@ -20,7 +25,7 @@ const generateOnboarding = (arr: GuessHistoryItem[]): string | null => {
     `"${arr[0]!.word}" is the ${formatOrdinal(arr[0]!.rank)} closest. Smaller number = closer.`,
     'Keep guessing! Try as many as you want.',
     "Try to get under 1000. That's when it gets interesting!",
-    'Stuck? Grab a hint from the menu.',
+    'Hints unlock after 5 guesses below the input.',
   ] as const;
 
   const idx = Math.min(arr.length, 5) - 1; // 0..4
@@ -61,13 +66,12 @@ const getPromptMessage = (prompt: PlayPrompt | null): string | null => {
 };
 
 export function PlayPage({ engine }: { engine?: GuessEngine }) {
+  const { showTemperature, ...temperatureFeedback } = useTemperatureFeedback();
   const [feedback, setFeedback] = useState<ReactNode | null>(null);
   const [hasJoinedSubreddit, setHasJoinedSubreddit] = useState<boolean | null>(
     context.userId ? null : true
   );
-  const [hasReminders, setHasReminders] = useState<boolean>(
-    userSettings.value.isUserOptedIntoReminders
-  );
+  const hasReminders = userSettings.value.isUserOptedIntoReminders;
   const [isJoinLoading, setIsJoinLoading] = useState(false);
   const [isReminderLoading, setIsReminderLoading] = useState(false);
   const lastFeedbackMessage = useRef<string | null>(null);
@@ -79,6 +83,11 @@ export function PlayPage({ engine }: { engine?: GuessEngine }) {
     const last = arr.length > 0 ? arr.reduce((a, b) => (a.timestamp > b.timestamp ? a : b)) : null;
     return { items: itemsSignal, itemsArray: arr, latest: last } as const;
   }, [engine, engine?.history.value]);
+
+  useEffect(() => {
+    // Include restored history and hints, and retain each milestone on colder guesses.
+    void gameAudio.setLevel(bestGuessHeat(itemsArray));
+  }, [itemsArray]);
 
   const totalPlayers = Number(context.postData?.totalPlayers ?? 0);
   const totalSolves = Number(context.postData?.totalSolves ?? 0);
@@ -98,15 +107,6 @@ export function PlayPage({ engine }: { engine?: GuessEngine }) {
         if (isMounted) {
           setHasJoinedSubreddit(null);
         }
-      }
-      try {
-        const optedIn = await trpc.cta.isOptedIntoReminders.query();
-        if (isMounted) {
-          setHasReminders(optedIn);
-          setReminderOptIn(optedIn);
-        }
-      } catch (err) {
-        console.error('Failed to determine reminder preference', err);
       }
     })();
     return () => {
@@ -194,10 +194,7 @@ export function PlayPage({ engine }: { engine?: GuessEngine }) {
     if (!context.userId) return;
     setIsReminderLoading(true);
     try {
-      const timezone = getBrowserIanaTimeZone();
-      await trpc.cta.setReminder.mutate({ timezone });
-      setHasReminders(true);
-      setReminderOptIn(true);
+      if ((await updateReminders('enable')) !== true) throw new Error('Reminder update failed');
       const guessCount = engine ? (engine.history.value ?? []).length : itemsArray.length;
       const nextPrompt = evaluatePrompt({
         guessCount,
@@ -222,14 +219,32 @@ export function PlayPage({ engine }: { engine?: GuessEngine }) {
         {itemsArray.length > 0 ? `Guesses: ${itemsArray.length}` : 'Can you guess the secret word?'}
       </h1>
 
-      <div className="relative mx-auto w-full max-w-xl pb-6">
+      <GuessTemperature {...temperatureFeedback} rank={latest?.rank ?? null} />
+
+      <div className="relative mx-auto grid w-full max-w-xl grid-cols-[48px_minmax(0,1fr)_auto] gap-x-2">
+        <div className="col-start-1 row-start-1 mt-4">
+          <SoundButton variant="input" />
+        </div>
         <WordInput
           placeholders={['Try banana', 'Try apple', 'Try pizza']}
           isHighContrast
           submitGuess={async (word) => {
             if (!engine) return null;
+            startSoundOnGuess();
+            const before = engine.history.value ?? [];
+            const previous = before.reduce<GuessHistoryItem | null>(
+              (last, item) => (!last || item.timestamp >= last.timestamp ? item : last),
+              null
+            );
             const res = await engine.submit(word);
             if (res.ok) {
+              const direction = guessTemperature(previous?.rank, res.rank);
+              if (res.similarity === 1 && !before.some((guess) => guess.word === res.word)) {
+                void gameAudio.finish('win', soundEnabled.value);
+              } else if (direction && !before.some((guess) => guess.word === res.word)) {
+                void gameAudio.cue(direction);
+                showTemperature(direction);
+              }
               const historyNow = engine.history.value ?? [];
               const notVeryCloseMessage =
                 res.rank != null && res.rank < 0
@@ -261,14 +276,23 @@ export function PlayPage({ engine }: { engine?: GuessEngine }) {
             return res;
           }}
           onFeedback={(msg) => showFeedback(msg, null)}
-          className="mt-4"
+          className="col-span-2 col-start-2 row-start-1 mt-4 grid min-w-0 grid-cols-subgrid"
         />
-        {feedback && (
-          <div className="absolute right-0 bottom-[7px] left-0 flex justify-start gap-1 text-[10px] text-gray-600 dark:text-zinc-300">
-            {feedback}
-          </div>
-        )}
+        <div className="col-start-2 flex min-h-6 flex-wrap items-start justify-center gap-x-1 pt-1 text-center text-[10px] leading-[14px] text-gray-600 dark:text-zinc-300">
+          {feedback}
+        </div>
       </div>
+      <GuessActions
+        engine={engine}
+        onHint={(result, previousRank) => {
+          const direction = guessTemperature(previousRank, result.rank);
+          if (direction) {
+            void gameAudio.cue(direction);
+            showTemperature(direction);
+          }
+          showFeedback('Hint added. Each hint reduces your score by 30%.', null);
+        }}
+      />
       {items?.value?.length ? (
         <Guesses items={items as any} latest={latest} />
       ) : (

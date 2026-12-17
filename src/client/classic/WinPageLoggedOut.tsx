@@ -3,10 +3,25 @@ import { trpc } from '../trpc';
 import type { GuessEngine } from '../core/guessEngine';
 import { requireChallengeNumber } from '../requireChallengeNumber';
 import { showShareSheet, showToast } from '@devvit/web/client';
+import { ShareIcon } from './icons';
+import { ScrollPanel } from '../shared/scrollNavigation';
+import { InlineResults, InlineResultButtons } from './inlineResults';
+import { GuessJourney } from './resultsCharts';
+import { ResultTemperature } from './feedback/temperature';
+import { ResultArtwork } from './resultArtwork';
+import './expandedResults.css';
 
-export function WinPageLoggedOut({ engine }: { engine: GuessEngine }) {
+export function WinPageLoggedOut({
+  engine,
+  expanded = false,
+}: {
+  engine: GuessEngine;
+  expanded?: boolean;
+}) {
   const [secretWord, setSecretWord] = useState<string | null>(null);
   const challengeNumber = requireChallengeNumber();
+  const history = engine.history.value ?? [];
+  const ranked = history.filter((guess) => Number.isFinite(guess.rank) && guess.rank >= 0);
 
   // Determine if they won locally
   const wonLocally = useMemo(() => {
@@ -53,28 +68,65 @@ export function WinPageLoggedOut({ engine }: { engine: GuessEngine }) {
     }
   };
 
+  if (!expanded)
+    return (
+      <InlineResults
+        didWin={wonLocally}
+        word={secretWord ?? '…'}
+        stats={[
+          { label: 'Guesses', value: history.length },
+          {
+            label: 'Best Rank',
+            value: ranked.length
+              ? `#${Math.max(1, Math.min(...ranked.map((guess) => guess.rank)))}`
+              : '—',
+          },
+        ]}
+        guesses={history}
+        actions={
+          <div className="inline-result-actions-stack">
+            <InlineResultButtons onShare={() => void shareResults()} />
+            <p className="text-center text-[11px] leading-4 text-gray-500 dark:text-gray-400">
+              Sign Up to Save Your Progress
+            </p>
+          </div>
+        }
+      />
+    );
+
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-6 px-4 text-center">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-          {wonLocally ? 'Congratulations!' : 'Game Over!'}
-        </h1>
-        <p className="text-xl">
-          The word was: <span className="font-bold text-[#dd4c4c]">{secretWord ?? '...'}</span>
-        </p>
-        <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
+    <ScrollPanel label="Results">
+      <ResultTemperature didWin={wonLocally} />
+      <div className="expanded-results-summary mx-auto max-w-xl px-1 pb-3 text-center">
+        <div className="expanded-results-hero">
+          <ResultArtwork didWin={wonLocally} />
+          <h2 className="expanded-results-heading font-bold text-gray-900 dark:text-white">
+            {wonLocally ? 'Congratulations!' : 'Game Over!'}
+            <br />
+            The word was:{' '}
+            <span
+              className={`font-bold ${wonLocally ? 'text-orange-800 dark:text-orange-200' : 'text-sky-800 dark:text-sky-200'}`}
+            >
+              {secretWord ?? '...'}
+            </span>
+          </h2>
+        </div>
+        <p className="text-sm text-gray-600 dark:text-gray-300">
           Sign up to see the full leaderboard and save your progress.
         </p>
+        <div className="w-full">
+          <GuessJourney guesses={history} />
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            void shareResults();
+          }}
+          className="inline-flex items-center justify-center gap-2 rounded-full bg-zinc-100 px-5 py-3 text-sm font-semibold text-black focus:ring-2 focus:ring-slate-400 focus:ring-offset-2 focus:ring-offset-slate-50 focus:outline-none dark:bg-zinc-800 dark:text-white"
+        >
+          <ShareIcon /> Share Results
+        </button>
       </div>
-      <button
-        type="button"
-        onClick={() => {
-          void shareResults();
-        }}
-        className="rounded-full bg-zinc-100 px-5 py-3 text-sm font-semibold text-black focus:ring-2 focus:ring-slate-400 focus:ring-offset-2 focus:ring-offset-slate-50 focus:outline-none dark:bg-zinc-800 dark:text-white"
-      >
-        Share Results
-      </button>
-    </div>
+    </ScrollPanel>
   );
 }

@@ -6,6 +6,40 @@
     "entrypoints": {
       "default": {
         "entry": "classic.html"
+      },
+      "moderator": {
+        "entry": "moderator.html",
+        "height": "regular",
+        "inline": true
+      },
+      "moderator-console": {
+        "entry": "moderator-console.html"
+      },
+      "archive": {
+        "entry": "archive.html"
+      },
+      "playtest": {
+        "entry": "playtest.html",
+        "inline": true,
+        "height": "regular"
+      },
+      "player-settings": {
+        "entry": "player-settings.html"
+      },
+      "give-up": {
+        "entry": "give-up.html"
+      },
+      "score-breakdown": {
+        "entry": "score-breakdown.html"
+      },
+      "comment-composer": {
+        "entry": "comment-composer.html"
+      },
+      "playtest-controls": {
+        "entry": "playtest-controls.html"
+      },
+      "results": {
+        "entry": "results.html"
       }
     }
   },
@@ -30,6 +64,12 @@
   },
   "menu": {
     "items": [
+      {
+        "label": "Moderator Settings (Experimental)",
+        "forUserType": "moderator",
+        "location": "subreddit",
+        "endpoint": "/internal/menu/moderator-settings"
+      },
       {
         "label": "[queue] Add to queue",
         "forUserType": "moderator",
@@ -142,6 +182,11 @@
   },
   "scheduler": {
     "tasks": {
+      "low-queue-alerts": {
+        "cron": "35 * * * *",
+        "endpoint": "/internal/scheduler/low-queue-alerts",
+        "data": {}
+      },
       "create-new-challenge": {
         "cron": "0 12 * * *",
         "endpoint": "/internal/scheduler/create-new-challenge",

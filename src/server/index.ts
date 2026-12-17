@@ -26,6 +26,11 @@ import { Timezones } from './core/timezones';
 import { Notifications } from './core/notifications';
 import { CommonWordsAggregator } from './core/commonWordsAggregator';
 import { WORD_DATA_API_PREFIX } from '../shared/wordDataVersion';
+import { moderationRouter, openModeratorSettingsPost } from './core/moderation';
+import { Playtest } from './core/playtest';
+import { isTestChallengeNumber } from '../shared/playtest';
+import { LowQueueAlerts } from './core/lowQueueAlerts';
+import { audioSettingsRouter } from './core/audioSettings';
 
 // Formats a duration in milliseconds to a human-readable long form like
 // "2 hours 5 minutes 3 seconds" or "2 minutes 45 seconds" or "5 seconds".
@@ -90,6 +95,8 @@ async function computeCommentSuffix({
 }
 
 const appRouter = router({
+  audioSettings: audioSettingsRouter,
+  moderation: moderationRouter,
   init: publicProcedure.query(async () => {
     console.log('inside of init');
 
@@ -454,9 +461,12 @@ const appRouter = router({
           challengeNumber,
           guesses: mapped,
         });
+        await Playtest.refreshRunExpiry(challengeNumber, username);
         // Track when the user last played
         try {
-          await LastPlayedAt.setLastPlayedAtForUsername({ username });
+          if (!isTestChallengeNumber(challengeNumber)) {
+            await LastPlayedAt.setLastPlayedAtForUsername({ username });
+          }
         } catch (e) {
           console.error('Failed to record lastPlayedAt', e);
         }
@@ -473,6 +483,7 @@ const appRouter = router({
         const current = await User.getCurrent();
         const username = current.username;
         const response = await UserGuess.giveUp({ username, challengeNumber });
+        await Playtest.refreshRunExpiry(challengeNumber, username);
         return response;
       }),
   },
@@ -595,6 +606,17 @@ const app = express();
 
 app.use(express.json());
 
+app.post('/internal/menu/moderator-settings', async (_req, res): Promise<void> => {
+  try {
+    res.json({ navigateTo: await openModeratorSettingsPost() });
+  } catch (error) {
+    console.error('Unable to open moderator settings', error);
+    res
+      .status(403)
+      .json({ showToast: { text: 'Moderator settings are unavailable. Please try again.' } });
+  }
+});
+
 // Needs to be before /api/challenges/:challengeNumber/:letter.csv!!
 app.get(
   [
@@ -694,7 +716,10 @@ app.use(
         type,
         message: error.message,
         cause: error.cause,
-        input,
+        input:
+          path === 'moderation.queue' || path === 'moderation.revealAnswer'
+            ? '[Reveal acknowledgement omitted]'
+            : input,
         stack: error.stack,
       });
     },
@@ -862,6 +887,7 @@ app.post('/internal/form/queue/add', async (req, res): Promise<void> => {
     }
 
     const successCount = toEnqueue.length;
+    if (successCount > 0) await LowQueueAlerts.recordRefill();
     const failureWords = failures.map((f) => f.word).join(', ');
     const duplicateWords = duplicates.join(', ');
     const usedWordsText = usedWords.join(', ');
@@ -1607,6 +1633,16 @@ app.post('/internal/menu/export-secret-words', async (_req, res): Promise<void> 
         appearance: 'neutral',
       },
     });
+  }
+});
+
+app.post('/internal/scheduler/low-queue-alerts', async (_req, res): Promise<void> => {
+  try {
+    const result = await LowQueueAlerts.check(await WordQueue.size());
+    res.json({ status: 'success', ...result });
+  } catch (error) {
+    console.error('[LowQueueAlerts] Check failed', error);
+    res.status(500).json({ status: 'error', message: 'Unable to check the word queue.' });
   }
 });
 

@@ -1,0 +1,118 @@
+.temperature-backdrop {
+  --temperature-center: 0.13;
+  --temperature-edge: 0.25;
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at 50% 30%,
+    rgb(var(--temperature-color) / var(--temperature-center)),
+    rgb(var(--temperature-color) / var(--temperature-edge))
+  );
+  opacity: 1;
+}
+.temperature-backdrop--pulse {
+  opacity: 0.85;
+  animation: temperature-settle ease-out both;
+}
+.temperature-backdrop--warmer {
+  --temperature-color: 251 146 60;
+}
+.temperature-backdrop--colder {
+  --temperature-color: 56 189 248;
+}
+.temperature-backdrop--close {
+  --temperature-center: 0.19;
+  --temperature-edge: 0.34;
+  --temperature-color: 249 115 22;
+}
+.temperature-backdrop--victory,
+.temperature-backdrop--frozen {
+  --temperature-center: 0.26;
+  --temperature-edge: 0.46;
+}
+.temperature-backdrop--victory {
+  --temperature-color: 249 115 22;
+}
+.temperature-backdrop--frozen {
+  --temperature-color: 14 165 233;
+}
+.temperature-backdrop--contained {
+  position: absolute;
+}
+@keyframes temperature-settle {
+  0% {
+    opacity: 0.8;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.85;
+  }
+}
+.guess-temperature {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-radius: 999px;
+  padding: 0.12rem 0.6rem;
+  font-size: 11px;
+  font-weight: 600;
+}
+.guess-temperature--warmer {
+  color: #a63811;
+  background: #ffedd5;
+}
+.guess-temperature--colder {
+  color: #075985;
+  background: #e0f2fe;
+}
+.guess-temperature[data-motion='true'] svg {
+  animation: temperature-pulse 650ms ease-out;
+}
+@keyframes temperature-pulse {
+  0% {
+    transform: translateY(2px) scale(0.85);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translateY(-1px) scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .temperature-backdrop--warmer {
+    --temperature-color: 234 88 12;
+  }
+  .temperature-backdrop--colder {
+    --temperature-color: 2 132 199;
+  }
+  .temperature-backdrop--close,
+  .temperature-backdrop--victory {
+    --temperature-color: 234 88 12;
+  }
+  .temperature-backdrop--frozen {
+    --temperature-color: 2 132 199;
+  }
+  .guess-temperature--warmer {
+    color: #fdba74;
+    background: #431c12;
+  }
+  .guess-temperature--colder {
+    color: #7dd3fc;
+    background: #0c2e43;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .temperature-backdrop {
+    animation: none;
+  }
+  .guess-temperature[data-motion='true'] svg {
+    animation: none;
+  }
+}
