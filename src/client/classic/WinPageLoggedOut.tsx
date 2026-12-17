@@ -3,7 +3,6 @@ import { trpc } from '../trpc';
 import type { GuessEngine } from '../core/guessEngine';
 import { requireChallengeNumber } from '../requireChallengeNumber';
 import { showShareSheet, showToast } from '@devvit/web/client';
-import { posthog } from '../posthog';
 import { ShareIcon } from './icons';
 import { ScrollPanel } from '../shared/scrollNavigation';
 import { InlineResults, InlineResultButtons } from './inlineResults';
@@ -55,10 +54,6 @@ export function WinPageLoggedOut({
   }, [wonLocally, challengeNumber, engine.history.value]);
 
   const shareResults = async () => {
-    posthog.capture('Win Page Logged Out Share Clicked', {
-      challengeNumber,
-      wonLocally,
-    });
     try {
       await showShareSheet({
         title: 'Hot & Cold',

@@ -2,7 +2,6 @@ import { signal } from '@preact/signals';
 import { context, showToast } from '@devvit/web/client';
 import { trpc } from '../../trpc';
 import { getBrowserIanaTimeZone } from '../../../shared/timezones';
-import { posthog } from '../../posthog';
 import { setReminderOptIn } from './userSettings';
 
 export const reminderStatus = signal<'loading' | 'ready' | 'error'>('loading');
@@ -36,7 +35,6 @@ export async function updateReminders(action: 'enable' | 'toggle') {
     } else enabled = (await trpc.cta.toggleReminder.mutate({ timezone })).newValue;
     setReminderOptIn(enabled);
     reminderStatus.value = 'ready';
-    posthog.setPersonProperties({ opted_into_reminders: enabled });
     showToast({
       text: enabled ? 'Daily reminders turned on' : 'Daily reminders turned off',
       appearance: enabled ? 'success' : 'neutral',

@@ -5,7 +5,6 @@ import { GradientBorder } from '../shared/gradientBorder';
 // import { RightChevronIcon } from '../shared/icons';
 import { trpc } from '../trpc';
 import { openPopup } from './expanded/launch';
-import { posthog } from '../posthog';
 // import { context } from '@devvit/web/client';
 import { requireChallengeNumber } from '../requireChallengeNumber';
 import { getPrettyDuration } from '../../shared/prettyDuration';
@@ -65,15 +64,6 @@ export const ResultsActions = ({
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    if (!cta) return;
-    posthog.capture('Win Page Call To Action Shown', {
-      didWin,
-      challengeNumber,
-      cta,
-    });
-  }, [cta]);
-
-  useEffect(() => {
     if (compact) return;
     // Secondary actions stay in the expanded results.
     void (async () => {
@@ -93,15 +83,8 @@ export const ResultsActions = ({
     }
     setIsLoading(true);
 
-    posthog.capture('Win Page Call To Action Clicked', {
-      cta,
-    });
-
     try {
       if (cta === 'JOIN_SUBREDDIT') {
-        posthog.setPersonProperties({
-          joined_subreddit: true,
-        });
         await trpc.cta.joinSubreddit.mutate({});
       }
       const next = await trpc.cta.getCallToAction.query({ challengeNumber });
@@ -119,13 +102,6 @@ export const ResultsActions = ({
         : 'Share Your Journey in the Thread';
 
   const shareResults = async () => {
-    posthog.capture('Win Page Share Clicked', {
-      challengeNumber,
-      didWin,
-      score: stats.score ?? null,
-      rank: stats.rank ?? null,
-    });
-
     const shareText = didWin
       ? `I solved Hot & Cold #${challengeNumber} in ${stats.timeToSolve}. Can you beat my time?`
       : `Can you solve Hot & Cold #${challengeNumber}?`;
@@ -347,18 +323,7 @@ export function WinPage({ expanded = false }: { expanded?: boolean }) {
     <div className="expanded-results flex min-h-0 flex-1 flex-col gap-3">
       <ResultTemperature didWin={didWin} />
       <div className="mx-auto">
-        <Tablist
-          activeIndex={activeIndex}
-          onChange={(index) => {
-            const tabClicked = tabList[index]!.name;
-            posthog.capture('Win Page Tab Clicked', {
-              index,
-              tabClicked,
-            });
-            setActiveIndex(index);
-          }}
-          items={tabList}
-        />
+        <Tablist activeIndex={activeIndex} onChange={setActiveIndex} items={tabList} />
       </div>
 
       <ScrollPanel key={activeIndex} label="Results">
@@ -393,7 +358,6 @@ export function WinPage({ expanded = false }: { expanded?: boolean }) {
                         title="View Score Breakdown"
                         className="cursor-pointer text-inherit underline"
                         onClick={(event) => {
-                          posthog.capture('Win Page Score Breakdown Clicked');
                           openPopup(event, 'score-breakdown');
                         }}
                       >

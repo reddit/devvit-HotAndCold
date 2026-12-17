@@ -15,7 +15,6 @@ import {
 } from './state/archive';
 import { cn } from '../utils/cn';
 import { formatCompactNumber } from '../../shared/formatCompactNumber';
-import { posthog } from '../posthog';
 import { context, navigateTo } from '@devvit/web/client';
 import type { JSX } from 'preact';
 
@@ -180,10 +179,6 @@ export function ArchiveModal() {
     entry: ArchiveChallengeSummary
   ) => {
     if (!entry.postUrl) return;
-    posthog.capture('Archive Challenge Selected', {
-      challengeNumber: entry.challengeNumber,
-      status: entry.status,
-    });
     // Keep native open-in-new-tab and copy-link behavior. Ordinary activation
     // still uses Reddit's navigation bridge when running inside a webview.
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {

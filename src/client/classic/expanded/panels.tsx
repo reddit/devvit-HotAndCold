@@ -6,7 +6,6 @@ import { isLoggedOut } from '../../shared/user';
 import { navigate } from '../state/navigation';
 import { GiveUpIcon } from '../icons';
 import { ScoreBreakdownDetails } from '../scoreBreakdownModal';
-import { posthog } from '../../posthog';
 import { flushPendingGuesses } from '../../core/guessEngine';
 
 const button =
@@ -135,7 +134,6 @@ export function CommentPanel() {
             setError('');
             try {
               await trpc.cta.submitComment.mutate({ challengeNumber, comment: comment.trim() });
-              posthog.capture('Win Page Comment Submit Clicked', { challengeNumber });
               setDone(true);
             } catch {
               setError('Could not post your comment. Your draft is still here; please try again.');

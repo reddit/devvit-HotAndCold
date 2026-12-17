@@ -1,14 +1,14 @@
-# Experimental moderator settings and player feedback
+# Experimental Moderator Settings and Player Feedback
 
 This preview uses Devvit 0.15.0. Run `npm run dev -- YOUR_TEST_SUBREDDIT`
 to target a test installation without changing the shared default. Personal
 `*.local.sh` launchers are excluded from Git and source uploads.
 
-The Vite config resolves both PostHog imports in Devvit analytics to its existing
-no-external build. This removes a duplicate analytics runtime and reduces the
-largest client chunk from about 573 kB to 391 kB without raising the warning limit.
+This branch preserves main's removal of the PostHog integration, including
+analytics calls from the new views. The app does not initialize PostHog or mount
+the former analytics proxy. Vite's default chunk warning limit is unchanged.
 
-## Moderator tools
+## Moderator Tools
 
 - The expanded console replaces tabs and dashboard cards with a navigation list
   in the order **Latest, Schedule, Reminders, Words, Storage**. At wide sizes the
@@ -72,9 +72,10 @@ largest client chunk from about 573 kB to 391 kB without raising the warning lim
 ## Game Controls and Results
 
 - The larger logo and quiet “Pssst” mascot remain in the header; the mascot opens
-  How to Play. The toolbar has Help, Daily Reminders, Archive, Share, Sound,
-  Settings, and a moderator-only shield. There is no overflow menu or Moderation
-  tab in player settings.
+  How to Play. The toolbar has Help, Daily Reminders, Archive, Share, Settings,
+  and a moderator-only shield. Sound sits beside the guess input during play and
+  returns to the toolbar on the results screen. There is no overflow menu or
+  Moderation tab in player settings.
 - Toolbar buttons have transparent backgrounds. Hover, keyboard focus, and touch
   presses show the same animated cold-to-hot border as Guess. Reduced motion
   keeps the border still; disabled controls do not animate.
@@ -90,11 +91,12 @@ largest client chunk from about 573 kB to 391 kB without raising the warning lim
   other calls to action. A larger Daily Reminders button appears only after the
   current opt-in is checked and the user is not subscribed. Enabling it hides
   the button and updates the toolbar bell.
-- Settings, Give Up confirmation, score details, the comment composer, Playtest
-  Controls, Archive, and Moderator Settings open in Reddit's expanded mode. Each
-  uses normal scrolling; Reddit's built-in X dismisses the expanded view. How to Play stays a compact inline
-  pop-up with the logo, examples, temperature indicators, and help thresholds;
-  its content fits without scrolling down to 320 × 440.
+- Settings, score details, the comment composer, Archive, Moderator Settings,
+  and detailed Results open in Reddit's expanded mode. Each uses normal
+  scrolling; Reddit's built-in X dismisses the expanded view. Give Up and
+  Playtest Controls use compact inline overlays. How to Play also stays a compact
+  inline pop-up with the logo, examples, temperature indicators, and help
+  thresholds; its content fits without scrolling down to 320 × 440.
 - Guess Spacing and Guess Order are explicit two-choice toggles with small sample
   lists inside each option. The Gameplay choices fit without scrolling down to
   320 × 440; opening Troubleshooting can use the expanded view's scroll surface.
@@ -112,7 +114,11 @@ largest client chunk from about 573 kB to 391 kB without raising the warning lim
   It hides in short inline layouts and remains available in expanded results.
   Higher points mean closer ranks, using a log scale. Give Up reveal records are
   excluded from the journey. The expanded **Global** tab adds a simple community
-  solve-rate bar. Charts do not add data requests, animations, or gesture handlers.
+  solve-rate bar. **Standings** shares a compact score chart and aligned table
+  from the same response. Tables format large values and wrap long names without
+  shifting numeric columns. Charts do not add data requests, animations, or
+  gesture handlers. Result artwork, stats, and chart sizing adapt to shorter
+  views; long lists scroll in expanded mode.
 - **View Results** opens the detailed tabs in expanded mode, where long lists use
   normal scrolling. Join/comment actions stay there; closest-word and full
   standings data load when those tabs are selected. The custom Scroll Up /
@@ -120,18 +126,21 @@ largest client chunk from about 573 kB to 391 kB without raising the warning lim
 - Expanded mode can replace the game iframe. Unacknowledged guesses are saved
   locally and retried when the game returns, preserving hint flags. Recovery
   first checks server history to avoid resubmitting a word already accepted.
+- Startup and result loading use a centered Hot and Cold icon with a temperature
+  ring. Critical splash styles are inlined in built HTML so centering does not
+  wait for external CSS. Motion respects the system's reduced-motion setting.
 - Developer Tools appear separately below the five moderator navigation items,
   preserving the existing Reddit-admin restriction as well as moderator access.
   Local experiment overrides persist for the current account/browser/app version
   and sync between views. Reopen older playtest views after an update. Test Push
   sends a real notification only when explicitly clicked and requires opt-in.
 
-## Player sound and motion
+## Player Sound and Motion
 
-- Volume defaults to **50%**; existing saved volume levels are preserved.
-- New players default to sound on, but audio stays silent until their first
-  Guess submission (or an explicit sound-button action). Typing and opening
-  menus do not start sound. The speaker remembers the current Reddit account's
+- Volume defaults to **15%**; existing saved volume levels are preserved.
+- New players default to **muted**. They can enable audio with the sound button
+  beside the guess input or in Sound & Effects. Typing, opening menus, and
+  submitting a guess while muted do not start sound. The speaker remembers the current Reddit account's
   choice across posts and app updates, using the `audio:enabled` Redis hash
   (user ID → `1` for on, `0` for muted). No default or per-post records are
   written. Existing browser mutes are retained; guests keep their choice locally
@@ -151,6 +160,10 @@ largest client chunk from about 573 kB to 391 kB without raising the warning lim
 - Warmer/colder previews do not submit guesses. Real feedback compares a newly
   accepted guess with the preceding guess. Initial history, invalid/duplicate
   submissions, equal ranks, and unranked guesses do not trigger feedback.
+- Warmer uses a short fireball whoosh; Colder uses an icy spell effect. A new win
+  plays a short victory fanfare with applause, then goes silent. Reopening results
+  does not replay the celebration. Give Up stops music and uses the coldest
+  background; a win gets the warmest treatment. Both themes preserve contrast.
 - Warm/cold badges are brief and use text as well as color. Motion respects both
   the player's preference and `prefers-reduced-motion`. Hidden/unfocused or
   scrolled-away views pause all playback. An iframe intersection observer and
@@ -186,7 +199,7 @@ largest client chunk from about 573 kB to 391 kB without raising the warning lim
   it is never taken from the upcoming daily queue. The regular settings word
   reveal protections and existing moderator flows are unchanged.
 
-## Redis investigation and fixes
+## Redis Investigation and Fixes
 
 - Full expanded JSON ranking tables are no longer written to installation Redis.
   Ranking requests reuse compressed binary static files and a four-entry memory
@@ -209,7 +222,10 @@ largest client chunk from about 573 kB to 391 kB without raising the warning lim
   attributing its full growth to a particular key family.
 - Cleanup previews and deletes only the app's known full JSON ranking cache keys
   for the current data release. It preserves player history, challenge metadata,
-  answers, queue contents, compact SDK caches, and leaderboards.
+  answers, queue contents, compact SDK caches, and leaderboards. Clearing these
+  copies removes their outage fallback; if static files and other caches are
+  unavailable, rankings or hints can fail temporarily. The app does not recreate
+  the full JSON copies. No cleanup runs automatically on upgrade.
 
 The playtest does not change production installation versions or perform
 production data cleanup.

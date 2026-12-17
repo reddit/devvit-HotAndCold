@@ -5,13 +5,6 @@ import { devvit } from '@devvit/start/vite';
 import { readFileSync } from 'node:fs';
 
 export default defineConfig({
-  resolve: {
-    alias: [
-      // Devvit analytics imports both builds. Share its no-external build so we
-      // don't ship a second PostHog instance or allow external script loading.
-      { find: /^posthog-js$/, replacement: 'posthog-js/dist/module.no-external' },
-    ],
-  },
   plugins: [
     {
       name: 'inline-loading-splash-styles',

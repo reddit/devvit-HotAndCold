@@ -3,7 +3,6 @@ import { IconButton } from '../shared/button';
 import { openHowToPlay } from './state/howToPlay';
 import { showShareSheet, showToast } from '@devvit/web/client';
 import { requireChallengeNumber } from '../requireChallengeNumber';
-import { posthog } from '../posthog';
 import { openArchive } from './state/archive';
 import { isLoggedOut } from '../shared/user';
 import { SoundButton } from './feedback/controls';
@@ -29,11 +28,9 @@ export function Header({
   const challengeNumber = requireChallengeNumber();
   const isPlaytest = Boolean(getActiveTestRun());
   const howToPlay = () => {
-    posthog.capture('Game Page How to Play Opened');
     openHowToPlay();
   };
   const shareGame = async () => {
-    posthog.capture('Game Page Share Clicked', { challengeNumber });
     try {
       await showShareSheet({
         title: 'Hot & Cold',
@@ -87,7 +84,6 @@ export function Header({
                 aria-label="Play the Archive"
                 disabled={isSubmitting}
                 onClick={(event) => {
-                  posthog.capture('Game Page Archive Opened');
                   openArchive(event);
                 }}
               >
