@@ -26,7 +26,7 @@ export namespace ChallengeLeaderboard {
       });
 
       if (!initialEntries || initialEntries.length === 0) {
-        throw new Error(`No leaderboard found challenge ${challengeNumber}`);
+        throw new Error(`No leaderboard found for challenge ${challengeNumber}`);
       }
 
       let entries = initialEntries;
@@ -87,7 +87,7 @@ export namespace ChallengeLeaderboard {
           : entriesWithTimes.slice(sliceStart);
 
       if (sliced.length === 0) {
-        throw new Error(`No leaderboard found challenge ${challengeNumber}`);
+        throw new Error(`No leaderboard found for challenge ${challengeNumber}`);
       }
 
       return sliced;
@@ -111,7 +111,7 @@ export namespace ChallengeLeaderboard {
       });
 
       if (!result || result.length === 0) {
-        throw new Error(`No leaderboard found challenge ${challengeNumber}`);
+        throw new Error(`No leaderboard found for challenge ${challengeNumber}`);
       }
       return result;
     }
